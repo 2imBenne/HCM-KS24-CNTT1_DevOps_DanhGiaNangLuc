@@ -1,18 +1,13 @@
-FROM gradle:8.15-alpine AS build
-WORKDIR shoplite/app/src
-COPY build.gradle ./
-COPY settings.gradle ./
+FROM gradle:8.14.7-jdk17-alpine AS build
+WORKDIR /home/gradle/project
+COPY --chown=gradle:gradle . .
 RUN ./gradlew bootJar -x test --no-daemon
 
-
-
-FROM nginx:1.27-alpine
-WORKDIR /src
-COPY --from=build shoplite/src/build/libs/*.jar app.jar
- 
-RUN addgroup -S web && adduser -S web -G web
-USER web
- 
-
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN apk add --no-cache wget && addgroup -S app && adduser -S app -G app
+COPY --from=build --chown=app:app /home/gradle/project/build/libs/shoplite.jar /app/shoplite.jar
+USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 CMD wget -q --spider http://localhost:8080/actuator/health || exit 1
+ENTRYPOINT ["java", "-jar", "/app/shoplite.jar"]
